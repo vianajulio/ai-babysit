@@ -11,13 +11,17 @@ from pathlib import Path
 
 import pytest
 
-_PREFIXES = ("babysit-review-plan-", "babysit-commit-gate-")
+from settings import settings
+
+_PREFIXES = ("babysit-review-plan-", "babysit-commit-gate-", "babysit-bb-pr-")
 
 
 def _temp_dirs() -> set[Path]:
-    root = Path(tempfile.gettempdir())
+    roots = {Path(tempfile.gettempdir()), Path(settings.babysit_temp_dir).resolve()}
     return {
         path
+        for root in roots
+        if root.exists()
         for prefix in _PREFIXES
         for path in root.glob(f"{prefix}*")
         if path.is_dir()

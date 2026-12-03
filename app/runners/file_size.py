@@ -16,9 +16,10 @@ _FUNC_PATTERNS = [
 ]
 
 _IGNORED_EXTENSIONS = {
-    ".html", ".md", ".txt", ".json", ".yaml", ".yml", ".lock", ".sum", ".xml", ".csproj", ".sln"
+    ".html", ".md", ".txt", ".json", ".yaml", ".yml", ".lock", ".sum",
+    ".xml", ".xsd", ".csv", ".csproj", ".vbproj", ".resx", ".sln",
 }
-_IGNORED_SUFFIXES = (".designer.cs", ".generated.cs", ".g.cs")
+_IGNORED_SUFFIXES = (".designer.cs", ".designer.vb", ".generated.cs", ".g.cs")
 _CS_TYPE_DECLARATIONS = re.compile(r"\b(class|record|struct|interface|enum)\b")
 
 

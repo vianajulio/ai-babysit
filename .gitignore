@@ -8,3 +8,5 @@ babysit.db
 babysit.db-shm
 babysit.db-wal
 .env
+# Worktrees temporários dos gates (BABYSIT_TEMP_DIR).
+.babysit/

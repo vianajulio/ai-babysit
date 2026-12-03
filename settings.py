@@ -18,6 +18,13 @@ class Settings(BaseSettings):
     azure_repo: str = ""
     azure_api_version: str = "7.1"
 
+    bitbucket_base_url: str = "https://api.bitbucket.org/2.0"
+    bitbucket_workspace: str = ""
+    bitbucket_repo_slug: str = ""
+    bitbucket_token: str = ""
+    bitbucket_username: str = ""
+    bitbucket_app_password: str = ""
+
     ollama_url: str = "http://localhost:11434/api/generate"
     ollama_model: str = "qwen2.5-coder:7b"
     ollama_timeout: float = 120.0
@@ -31,10 +38,29 @@ class Settings(BaseSettings):
 
     standards_path: str = "docs/coding-standards.md"
 
-    @field_validator("azure_pat", "azure_org", "azure_project", "azure_repo", mode="before")
+    @field_validator(
+        "azure_pat",
+        "azure_org",
+        "azure_project",
+        "azure_repo",
+        "bitbucket_base_url",
+        "bitbucket_workspace",
+        "bitbucket_repo_slug",
+        "bitbucket_token",
+        "bitbucket_username",
+        "bitbucket_app_password",
+        mode="before",
+    )
     @classmethod
     def strip_value(cls, v: str) -> str:
         return v.strip() if v else v
+
+    @field_validator("babysit_temp_dir")
+    @classmethod
+    def anchor_temp_dir(cls, v: str) -> str:
+        # Relativo à raiz do projeto, não ao CWD de quem subiu o servidor MCP.
+        path = Path(v)
+        return str(path if path.is_absolute() else _ENV_FILE.parent / path)
 
     @property
     def quality_gate_config(self) -> dict:

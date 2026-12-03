@@ -149,3 +149,26 @@ def test_untracked_files_count_as_added_in_worktree_mode(tmp_path):
     files = git_diff.changed_files_with_weight(repo, "HEAD", git_diff.WORKTREE_REF)
 
     assert git_diff.new_paths(files) == {"solto.py"}
+
+
+def test_file_diffs_batches_multiple_files_into_single_git_diff(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    (repo / "a.py").write_text("v = 2\n", encoding="utf-8")
+    (repo / "b.py").write_text("w = 3\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-qm", "two files"], cwd=repo, check=True, capture_output=True)
+
+    calls = []
+    real_run_git = git_diff.run_git
+
+    def spy_run_git(args, cwd, **kwargs):
+        calls.append(list(args))
+        return real_run_git(args, cwd, **kwargs)
+
+    monkeypatch.setattr(git_diff, "run_git", spy_run_git)
+
+    diffs = git_diff.file_diffs(repo, "HEAD~1", "HEAD", ["a.py", "b.py"])
+
+    assert "+v = 2" in diffs["a.py"]
+    assert "+w = 3" in diffs["b.py"]
+    assert len([c for c in calls if c and c[0] == "diff"]) == 1

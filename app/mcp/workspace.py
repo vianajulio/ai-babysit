@@ -2,9 +2,11 @@
 import ntpath
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 from app.gates import git_diff
+from settings import settings
 
 
 def auto_repository(workspace: str, repository: str) -> str:
@@ -108,6 +110,13 @@ def commit_files(
 
     files = git_diff.changed_files_with_weight(repo_root, resolved_base, resolved_sha)
     return resolved_sha, [file.path for file in files], git_diff.new_paths(files)
+
+
+def make_worktree_dir(prefix: str) -> Path:
+    """Cria diretório temporário dentro de `babysit_temp_dir` (acessível no workspace)."""
+    base = Path(settings.babysit_temp_dir).resolve()
+    base.mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix=prefix, dir=str(base)))
 
 
 def cleanup_worktree(repo_root: Path, worktree: Path | None, temp_root: Path | None) -> None:

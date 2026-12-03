@@ -80,10 +80,14 @@ def _agent_task_id(plan):
 
 
 def test_context_returns_diff_per_file_with_worktree_path(tmp_path, db):
+    from pathlib import Path
+    from settings import settings
+
     plan = _plan(_repo_with_agent_plan(tmp_path))
     ctx = _context(plan["plan_id"], _agent_task_id(plan))
 
     assert ctx["worktree_path"]
+    assert Path(settings.babysit_temp_dir).resolve() in Path(ctx["worktree_path"]).resolve().parents
     assert [f["path"] for f in ctx["files"]] == ["app/a.py", "app/c.py"]
     assert "@@" in ctx["files"][0]["diff"]
     assert ctx["files"][0]["added_lines"] > 0

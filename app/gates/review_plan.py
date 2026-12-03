@@ -7,9 +7,18 @@ das tasks vivem em outros módulos (`app/gates/git_diff.py`,
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from app.ai.prompts import FINDING_SCHEMA
 from app.gates.changed_file import ChangedFile
 from app.gates.review_tasks import global_task, one_shot_task, review_task, shard_task
+
+# Extensões de schemas, tabelas de dados, locks e binários que não geram valor
+# em tasks de revisão semântica por LLM (`agent_review`).
+_NON_REVIEWABLE_EXTENSIONS = {
+    ".xsd", ".csv", ".lock", ".sum", ".png", ".jpg", ".jpeg", ".gif",
+    ".ico", ".pdf", ".woff", ".woff2", ".ttf", ".eot",
+}
 
 # Checks que rodam uma vez sobre a workspace inteira (não são shardáveis: o
 # scan é global e a métrica também é). Ver tabela no topo do plano.
@@ -108,6 +117,8 @@ def _pack_review_tasks(
     """
     by_directory: dict[str, list[ChangedFile]] = {}
     for changed_file in files:
+        if Path(changed_file.path).suffix.lower() in _NON_REVIEWABLE_EXTENSIONS:
+            continue
         directory = changed_file.path.rsplit("/", 1)[0] if "/" in changed_file.path else ""
         by_directory.setdefault(directory, []).append(changed_file)
 

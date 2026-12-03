@@ -16,6 +16,7 @@ _EXT_MAP = {
     ".c": "c",
     ".h": "c",
     ".hpp": "cpp",
+    ".vb": "vbnet",
 }
 
 

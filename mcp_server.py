@@ -145,5 +145,51 @@ async def run_azure_pr_gate(
     return _table_from_response(response)
 
 
+@mcp.tool()
+async def list_bitbucket_prs(
+    workspace: Annotated[str, "Workspace do Bitbucket (opcional)"] = "",
+    repo_slug: Annotated[str, "Slug do repositório no Bitbucket (opcional)"] = "",
+    state: Annotated[str, "Estado dos PRs: OPEN, MERGED, DECLINED"] = "OPEN",
+) -> str:
+    """Lista os pull requests no repositório Bitbucket Cloud."""
+    params = f"?workspace={workspace}&repo_slug={repo_slug}&state={state}"
+    return await _get(f"/providers/bitbucket/prs{params}")
+
+
+@mcp.tool()
+async def run_bitbucket_pr_gate(
+    pr_id: Annotated[int, "ID numérico do pull request no Bitbucket Cloud"],
+    workspace: Annotated[str, "Workspace do Bitbucket (opcional)"] = "",
+    repo_slug: Annotated[str, "Slug do repositório no Bitbucket (opcional)"] = "",
+    local_workspace: Annotated[str | None, "Clone Git local opcional"] = None,
+    post_comment: Annotated[bool, "Se true, publica o comentário no PR"] = False,
+) -> str:
+    """Executa o quality gate em um PR do Bitbucket Cloud via servidor HTTP."""
+    response = await _post(
+        f"/providers/bitbucket/prs/{pr_id}/gate",
+        {
+            "workspace": workspace,
+            "repo_slug": repo_slug,
+            "local_workspace": local_workspace,
+            "post_comment": post_comment,
+        },
+    )
+    return _table_from_response(response)
+
+
+@mcp.tool()
+async def post_bitbucket_pr_comment(
+    pr_id: Annotated[int, "ID numérico do pull request no Bitbucket Cloud"],
+    text: Annotated[str, "Texto Markdown do comentário"],
+    workspace: Annotated[str, "Workspace do Bitbucket (opcional)"] = "",
+    repo_slug: Annotated[str, "Slug do repositório no Bitbucket (opcional)"] = "",
+) -> str:
+    """Publica ou atualiza comentário em um PR do Bitbucket Cloud via servidor HTTP."""
+    return await _post(
+        f"/providers/bitbucket/prs/{pr_id}/comment",
+        {"text": text, "workspace": workspace, "repo_slug": repo_slug},
+    )
+
+
 if __name__ == "__main__":
     mcp.run()
