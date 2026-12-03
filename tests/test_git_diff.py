@@ -172,3 +172,14 @@ def test_file_diffs_batches_multiple_files_into_single_git_diff(tmp_path, monkey
     assert "+v = 2" in diffs["a.py"]
     assert "+w = 3" in diffs["b.py"]
     assert len([c for c in calls if c and c[0] == "diff"]) == 1
+
+
+def test_file_diffs_decodes_utf8_content(tmp_path):
+    repo = _init_repo(tmp_path)
+    (repo / "src" / "acento.py").write_text("# Só ação\n", encoding="utf-8")
+    _run(["add", "src/acento.py"], repo)
+    _run(["commit", "-m", "acento"], repo)
+
+    diffs = git_diff.file_diffs(repo, "HEAD~1", "HEAD", ["src/acento.py"])
+
+    assert "+# Só ação" in diffs["src/acento.py"]

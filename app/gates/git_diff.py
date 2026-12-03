@@ -36,6 +36,9 @@ def run_git(
             cwd=str(cwd),
             capture_output=True,
             text=True,
+            # Git emite UTF-8; sem isso o Windows decodifica em cp1252 e corrompe acentos.
+            encoding="utf-8",
+            errors="replace",
             input=input_text,
             timeout=30,
             # `input` e `stdin` são mutuamente exclusivos em subprocess.run;
