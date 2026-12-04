@@ -553,7 +553,35 @@ ser reportada pelo respectivo check, não tratada como requisito de transporte.
 
 ## Integrações de nuvem
 
-Azure DevOps é uma integração futura/opcional para cenários de PR. Ela não é
-necessária para o MCP local e não deve ser configurada para o gate padrão. A
-documentação de um provider Bitbucket Cloud futuro está em
-[`docs/BITBUCKET_FUTURE.md`](docs/BITBUCKET_FUTURE.md).
+### Bitbucket Cloud
+
+O provider Bitbucket Cloud (`app/providers/bitbucket.py`) suporta revisão de PRs
+via API REST v2 tanto no servidor MCP standalone (`mcp_server_standalone.py`,
+com carregamento tardio sem impacto no gate local) quanto na API HTTP FastAPI
+(`/providers/bitbucket/...`).
+
+Configure as variáveis em `.env` (nunca versione credenciais no `mcp_config.json`):
+
+```dotenv
+BITBUCKET_BASE_URL=https://api.bitbucket.org/2.0
+BITBUCKET_WORKSPACE=meu-workspace
+BITBUCKET_REPO_SLUG=                # opcional: pode ser informado por chamada ou detectado via git remote origin
+# Opção 1: Repository / Workspace Access Token (Bearer)
+BITBUCKET_TOKEN=
+# Opção 2: App Password / API Token (Basic)
+BITBUCKET_USERNAME=
+BITBUCKET_APP_PASSWORD=
+```
+
+Tools MCP disponíveis para Bitbucket:
+
+- `list_bitbucket_prs(workspace="", repo_slug="", bitbucket_workspace="", state="OPEN")`
+- `get_bitbucket_pr(pr_id, workspace="", repo_slug="", bitbucket_workspace="")`
+- `plan_bitbucket_pr_review(workspace, pr_id, ...)` — faz `git fetch origin` sem mexer no checkout atual e monta o plano completo (`one_shot` ou `sharded` + `agent_review`)
+- `run_bitbucket_pr_gate(pr_id, workspace="", ..., post_comment=False)` — executa o gate via worktree local (se `workspace` for passado) ou clone temporário
+- `post_bitbucket_pr_comment(pr_id, text, ...)` — publica ou atualiza de forma idempotente o comentário do Babysit no PR
+
+### Azure DevOps
+
+Azure DevOps também está disponível como integração opcional para cenários de PR
+remoto (`app/providers/azure_devops.py`).

@@ -123,3 +123,18 @@ def test_one_shot_never_emits_review_tasks():
     assert plan["mode"] == "one_shot"
     assert _agent_tasks(plan) == []
     assert plan["finding_schema"]["severity"] == "high | medium | low"
+
+
+def test_review_tasks_skip_xsd_csv_and_lock_files():
+    files = [
+        _file("src/Service.java", 120),
+        _file("schemas/leiaute.xsd", 900),
+        _file("docs/codigos.csv", 2100),
+        _file("package-lock.json", 50),
+    ]
+    plan = review_plan.build_plan(files=files, config=_cfg(agent_review=True), mode="sharded")
+    reviewed = [p for t in _agent_tasks(plan) for p in t["files"]]
+
+    assert "src/Service.java" in reviewed
+    assert "schemas/leiaute.xsd" not in reviewed
+    assert "docs/codigos.csv" not in reviewed

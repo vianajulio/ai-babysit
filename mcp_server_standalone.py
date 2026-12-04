@@ -19,6 +19,13 @@ from app.mcp.agent_review_tools import (  # noqa: E402
     get_task_context,
     submit_task_findings,
 )
+from app.mcp.bitbucket_tools import (  # noqa: E402
+    get_bitbucket_pr,
+    list_bitbucket_prs,
+    plan_bitbucket_pr_review,
+    post_bitbucket_pr_comment,
+    run_bitbucket_pr_gate,
+)
 from app.mcp.gate_tools import (  # noqa: E402
     get_gate_run,
     get_gate_run_summary,
@@ -36,13 +43,18 @@ from app.mcp.runtime import mcp  # noqa: E402
 
 __all__ = [
     "close_review_plan",
+    "get_bitbucket_pr",
     "get_gate_run",
     "get_gate_run_summary",
     "get_review_plan",
     "get_task_context",
+    "list_bitbucket_prs",
     "mcp",
+    "plan_bitbucket_pr_review",
     "plan_pr_review",
+    "post_bitbucket_pr_comment",
     "review_file",
+    "run_bitbucket_pr_gate",
     "run_commit_gate",
     "run_local_gate",
     "run_review_task",

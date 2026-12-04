@@ -36,6 +36,9 @@ def run_git(
             cwd=str(cwd),
             capture_output=True,
             text=True,
+            # Git emite UTF-8; sem isso o Windows decodifica em cp1252 e corrompe acentos.
+            encoding="utf-8",
+            errors="replace",
             input=input_text,
             timeout=30,
             # `input` e `stdin` são mutuamente exclusivos em subprocess.run;
@@ -157,14 +160,6 @@ def new_paths(files) -> set[str]:
     return {file.path for file in files if file.status.upper().startswith("A")}
 
 
-def _is_tracked(repo_root: Path, path: str) -> bool:
-    try:
-        run_git(["ls-files", "--error-unmatch", "--", path], repo_root)
-    except RuntimeError:
-        return False
-    return True
-
-
 def _synthetic_diff(repo_root: Path, path: str) -> str:
     """Diff de um arquivo não rastreado, que `git diff` não enxerga.
 
@@ -183,6 +178,35 @@ def _synthetic_diff(repo_root: Path, path: str) -> str:
     return f"--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,{len(lines)} @@\n{body}\n"
 
 
+def _split_combined_diff(combined: str, expected_paths: set[str]) -> dict[str, str]:
+    """Fatia a saída de um único `git diff` por arquivo (`diff --git a/<p> b/<p>`)."""
+    parsed: dict[str, str] = {}
+    if not combined:
+        return parsed
+    chunks = combined.split("\ndiff --git ")
+    for index, chunk in enumerate(chunks):
+        block = chunk if index == 0 else "diff --git " + chunk
+        if not block.startswith("diff --git "):
+            continue
+        first_line = block.split("\n", 1)[0]
+        for candidate in expected_paths:
+            if first_line == f"diff --git a/{candidate} b/{candidate}":
+                parsed[candidate] = block if block.endswith("\n") else block + "\n"
+                break
+    return parsed
+
+
+def _untracked_subset(repo_root: Path, paths: list[str]) -> set[str]:
+    if not paths:
+        return set()
+    output = run_git(
+        ["ls-files", "--others", "--exclude-standard", "-z", "--", *paths],
+        repo_root,
+        allow_failure=True,
+    )
+    return {_safe_relative_path(p) for p in output.split("\0") if p}
+
+
 def file_diffs(
     repo_root: Path,
     base: str,
@@ -191,28 +215,35 @@ def file_diffs(
     *,
     context_lines: int = 3,
 ) -> dict[str, str]:
-    """Diff unificado por arquivo, na ordem de `paths`.
+    """Diff unificado por arquivo, na ordem de `paths`, usando um único `git diff`."""
+    safe_paths = [_safe_relative_path(path) for path in paths]
+    if not safe_paths:
+        return {}
 
-    Um `git diff` por arquivo (e não um diff único fatiado depois) porque a
-    fatia de uma review task é pequena por construção e o corte por arquivo
-    precisa ser exato para o orçamento de contexto.
-    """
     worktree_mode = head == WORKTREE_REF
+    batch_args = ["diff", f"--unified={context_lines}", "--no-renames", base]
+    if not worktree_mode:
+        batch_args.append(head)
+    batch_args.extend(["--", *safe_paths])
+    combined = run_git(batch_args, repo_root, allow_failure=True)
+    parsed = _split_combined_diff(combined, set(safe_paths))
+
+    untracked = (
+        _untracked_subset(repo_root, [p for p in safe_paths if not parsed.get(p, "").strip()])
+        if worktree_mode
+        else set()
+    )
+
     diffs: dict[str, str] = {}
-    for path in paths:
-        # `paths` chega do payload do plano (persistido), não direto do git:
-        # revalidar aqui impede que um registro adulterado faça o diff — ou o
-        # fallback que lê o arquivo — sair da raiz do repositório.
-        path = _safe_relative_path(path)
-        args = ["diff", f"--unified={context_lines}", "--no-renames", base]
-        if not worktree_mode:
-            args.append(head)
-        args.extend(["--", path])
-        output = run_git(args, repo_root, allow_failure=True)
-        if not output.strip() and worktree_mode and not _is_tracked(repo_root, path):
-            # Só arquivo realmente não rastreado ganha diff sintético; um
-            # rastreado com diff vazio (edição revertida entre o plano e a
-            # revisão) seria entregue como se fosse código todo novo.
+    for path in safe_paths:
+        output = parsed.get(path)
+        if output is None:
+            single_args = ["diff", f"--unified={context_lines}", "--no-renames", base]
+            if not worktree_mode:
+                single_args.append(head)
+            single_args.extend(["--", path])
+            output = run_git(single_args, repo_root, allow_failure=True)
+        if not output.strip() and worktree_mode and path in untracked:
             output = _synthetic_diff(repo_root, path)
         diffs[path] = output
     return diffs

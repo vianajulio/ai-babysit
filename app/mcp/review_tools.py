@@ -1,7 +1,6 @@
 """Tools do plano de revisão: partição, fan-out determinístico e camada de subagente."""
 import json
 import shutil
-import tempfile
 import uuid
 from pathlib import Path
 from typing import Annotated
@@ -16,7 +15,13 @@ from app.mcp.plan_state import (
     load_plan_task,
 )
 from app.mcp.runtime import ensure_db, exc_err, mcp
-from app.mcp.workspace import auto_branch, auto_repository, cleanup_worktree, git
+from app.mcp.workspace import (
+    auto_branch,
+    auto_repository,
+    cleanup_worktree,
+    git,
+    make_worktree_dir,
+)
 from app.storage import repositories
 from settings import settings
 
@@ -29,6 +34,7 @@ async def plan_pr_review(
     repository: Annotated[str, "Identificador opcional para baseline"] = "",
     branch: Annotated[str, "Branch opcional para baseline"] = "",
     mode: Annotated[str, "auto (padrão, decide por tamanho) | inline (força one_shot) | sharded (força fan-out)"] = "auto",
+    agent_review: Annotated[bool | None, "Sobrescreve opcionalmente agent_review.enabled sem exigir .babysit.yml"] = None,
 ) -> str:
     """Planeja a revisão de um PR. Se o diff for pequeno, devolve mode=one_shot com uma única
     chamada a run_local_gate. Se for grande, devolve mode=sharded com tasks paralelizáveis:
@@ -50,6 +56,13 @@ async def plan_pr_review(
 
         ensure_db()
         config = settings.load_quality_gate_config(repo_root)
+        if agent_review is not None:
+            from settings import _deep_merge
+
+            config = _deep_merge(
+                config,
+                {"quality_gate": {"checks": {"agent_review": {"enabled": bool(agent_review)}}}},
+            )
         pr_review_cfg = config.get("quality_gate", {}).get("pr_review", {})
         expire_stale_plans(pr_review_cfg.get("plan_ttl_minutes", 60))
 
@@ -86,7 +99,7 @@ async def plan_pr_review(
             # Uma revisão sobre commit/branch que não é o checkout atual usa um único
             # worktree detached (como run_commit_gate já faz); todas as tasks o reusam
             # para não multiplicar custo criando um worktree por task.
-            temp_root = Path(tempfile.mkdtemp(prefix="babysit-review-plan-"))
+            temp_root = make_worktree_dir("babysit-review-plan-")
             worktree = temp_root / "repo"
             added = True
             git(["worktree", "add", "--detach", str(worktree), resolved_head], repo_root)

@@ -24,6 +24,7 @@ _LINE_COMMENT: dict[str, tuple[str, ...]] = {
     "rust": ("//",),
     "c": ("//",),
     "cpp": ("//",),
+    "vbnet": ("'",),
 }
 
 # Linguagens cujo bloco de comentário multi-linha é /* ... */.

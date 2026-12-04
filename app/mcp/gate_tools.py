@@ -1,7 +1,6 @@
 """Tools de gate direto: arquivos locais, commit e consultas de execução."""
 import json
 import shutil
-import tempfile
 from pathlib import Path
 from typing import Annotated
 
@@ -14,6 +13,7 @@ from app.mcp.workspace import (
     cleanup_worktree,
     commit_files,
     git,
+    make_worktree_dir,
     resolve_local_files,
 )
 from app.storage import repositories
@@ -83,7 +83,7 @@ async def run_commit_gate(
         if not changed_files:
             raise ValueError("o commit não possui arquivos alterados não-deletados")
 
-        temp_root = Path(tempfile.mkdtemp(prefix="babysit-commit-gate-"))
+        temp_root = make_worktree_dir("babysit-commit-gate-")
         worktree = temp_root / "repo"
         # Marcado antes: se o comando falhar no meio, o registro em
         # .git/worktrees pode já existir e precisa ser removido no finally.

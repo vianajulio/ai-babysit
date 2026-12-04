@@ -4,6 +4,7 @@ O julgamento acontece fora do servidor. Aqui só entram o empacotamento do
 contexto (diff, padrão de código, schema de finding) e a conversão do que o
 subagente devolve em um `CheckResult` que a agregação já sabe consolidar.
 """
+import asyncio
 import json
 from pathlib import Path
 from typing import Annotated
@@ -56,8 +57,12 @@ async def get_task_context(
         repo_root = Path(runtime.get("repo_root") or record["workspace"])
         worktree_path = runtime.get("worktree") or str(repo_root)
         paths = list(task["files"])
-        diffs = git_diff.file_diffs(
-            repo_root, runtime.get("base", ""), runtime.get("head", ""), paths
+        diffs = await asyncio.to_thread(
+            git_diff.file_diffs,
+            repo_root,
+            runtime.get("base", ""),
+            runtime.get("head", ""),
+            paths,
         )
 
         pr_cfg = runtime.get("config", {}).get("quality_gate", {}).get("pr_review", {})
